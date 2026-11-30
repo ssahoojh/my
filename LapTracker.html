@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jay's Running Lap Tracker</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        background: #f5f5f5;
+        text-align: center;
+    }
+
+    h1 {
+        margin: 20px 0;
+    }
+
+    #tapArea {
+        width: 90%;
+        max-width: 800px;
+        height: 250px;
+        margin: 20px auto;
+        background: #1976d2;
+        color: white;
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        cursor: pointer;
+        user-select: none;
+        transition: .3s;
+    }
+
+    #tapArea.running {
+        background: #d32f2f;
+    }
+
+    #timer {
+        font-size: 4rem;
+        font-weight: bold;
+        margin: 20px;
+    }
+
+    button {
+        padding: 15px 30px;
+        font-size: 18px;
+        cursor: pointer;
+        border: none;
+        border-radius: 10px;
+        background: #2e7d32;
+        color: white;
+        margin-bottom: 20px;
+    }
+
+    button:hover {
+        opacity: .9;
+    }
+
+    table {
+        width: 95%;
+        margin: auto;
+        border-collapse: collapse;
+        background: white;
+    }
+
+    th, td {
+        border: 1px solid #ddd;
+        padding: 10px;
+    }
+
+    th {
+        background: #333;
+        color: white;
+    }
+
+    .fastest {
+        background: #c8e6c9;
+        font-weight: bold;
+    }
+
+    .hidden {
+        display: none;
+    }
+
+    .stats {
+        margin: 10px;
+        font-size: 18px;
+    }
+</style>
+</head>
+<body>
+
+<h1>🏃 Jay's Lap Tracker</h1>
+
+<div id="timer">00:00.00</div>
+
+<div id="tapArea">
+    TAP TO START
+</div>
+
+<button id="saveBtn" class="hidden">
+    Save Lap
+</button>
+
+<div class="stats">
+    Best Time: <span id="bestTime">--</span>
+</div>
+
+<h2>Lap History</h2>
+
+<table>
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Lap #</th>
+            <th>Time</th>
+        </tr>
+    </thead>
+    <tbody id="logBody"></tbody>
+</table>
+
+<script>
+const tapArea = document.getElementById('tapArea');
+const timerEl = document.getElementById('timer');
+const saveBtn = document.getElementById('saveBtn');
+const logBody = document.getElementById('logBody');
+const bestTimeEl = document.getElementById('bestTime');
+
+let running = false;
+let startTime;
+let timerInterval;
+let currentLapTime = 0;
+
+let laps = JSON.parse(localStorage.getItem('jay-laps') || '[]');
+
+function formatTime(ms) {
+    const minutes = Math.floor(ms / 60000);
+    const seconds = Math.floor((ms % 60000) / 1000);
+    const hundredths = Math.floor((ms % 1000) / 10);
+
+    return `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}.${String(hundredths).padStart(2,'0')}`;
+}
+
+function updateTimer() {
+    const elapsed = Date.now() - startTime;
+    timerEl.textContent = formatTime(elapsed);
+}
+
+tapArea.addEventListener('click', () => {
+
+    if (!running) {
+        running = true;
+        startTime = Date.now();
+
+        tapArea.classList.add('running');
+        tapArea.textContent = 'TAP WHEN LAP IS COMPLETE';
+
+        timerInterval = setInterval(updateTimer, 10);
+        saveBtn.classList.add('hidden');
+    }
+    else {
+        running = false;
+
+        clearInterval(timerInterval);
+
+        currentLapTime = Date.now() - startTime;
+
+        timerEl.textContent = formatTime(currentLapTime);
+
+        tapArea.classList.remove('running');
+        tapArea.textContent = 'LAP COMPLETE';
+
+        saveBtn.classList.remove('hidden');
+    }
+});
+
+saveBtn.addEventListener('click', () => {
+
+    const lap = {
+        date: new Date().toLocaleString(),
+        lapNumber: laps.length + 1,
+        timeMs: currentLapTime
+    };
+
+    laps.unshift(lap);
+
+    localStorage.setItem('jay-laps', JSON.stringify(laps));
+
+    renderLogs();
+
+    timerEl.textContent = '00:00.00';
+    tapArea.textContent = 'TAP TO START';
+
+    saveBtn.classList.add('hidden');
+});
+
+function renderLogs() {
+
+    logBody.innerHTML = '';
+
+    if (!laps.length) {
+        bestTimeEl.textContent = '--';
+        return;
+    }
+
+    const fastest = Math.min(...laps.map(x => x.timeMs));
+
+    bestTimeEl.textContent = formatTime(fastest);
+
+    laps.forEach(lap => {
+
+        const tr = document.createElement('tr');
+
+        if (lap.timeMs === fastest) {
+            tr.classList.add('fastest');
+        }
+
+        tr.innerHTML = `
+            <td>${lap.date}</td>
+            <td>${lap.lapNumber}</td>
+            <td>${formatTime(lap.timeMs)}</td>
+        `;
+
+        logBody.appendChild(tr);
+    });
+}
+
+renderLogs();
+</script>
+
+</body>
+</html>
